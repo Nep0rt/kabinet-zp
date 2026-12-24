@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Кабінет ЖП</string>
+    <string name="widget_label">Розклад пар</string>
+    <string name="widget_description">Актуальний розклад пар на сьогодні або завтра з підтримкою прозорості</string>
+</resources>

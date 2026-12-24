@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Чистий інженерний знак Кабінету ЖП у safe-zone 66dp (28..80) -->
+    <!-- Зовнішній контур картки кабінету -->
+    <path
+        android:fillColor="#1E232E"
+        android:pathData="M34,27 L74,27 A8,8 0 0,1 82,35 L82,73 A8,8 0 0,1 74,81 L34,81 A8,8 0 0,1 26,73 L26,35 A8,8 0 0,1 34,27 Z" />
+    <!-- Верхня акцентна шапка картки -->
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M34,27 L74,27 A8,8 0 0,1 82,35 L82,42 L26,42 L26,35 A8,8 0 0,1 34,27 Z" />
+    <!-- Ліва вертикальна шкала часу -->
+    <path
+        android:fillColor="#EDEDED"
+        android:pathData="M35,50 A2,2 0 0,1 39,50 L39,71 A2,2 0 0,1 35,71 Z" />
+    <!-- Рядки розкладу / оцінок -->
+    <path
+        android:fillColor="#EDEDED"
+        android:pathData="M45,50 L71,50 A2.5,2.5 0 0,1 71,55 L45,55 A2.5,2.5 0 0,1 45,50 Z" />
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M45,60 L66,60 A2.5,2.5 0 0,1 66,65 L45,65 A2.5,2.5 0 0,1 45,60 Z" />
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M45,70 L58,70 A2,2 0 0,1 58,74 L45,74 A2,2 0 0,1 45,70 Z" />
+</vector>
