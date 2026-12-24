@@ -1,16 +1,19 @@
-MIT License
+All Rights Reserved
 
 Copyright (c) 2026 Nep0rt
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This source code and its associated binaries (including APK releases) are the
+exclusive intellectual property of the author (Nep0rt). They are published
+publicly on GitHub solely for transparency and independent security review.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Without explicit prior written permission from the author, you may NOT:
+- copy, reproduce, redistribute, or republish the source code or APK files;
+- modify, adapt, translate, or create derivative works based on this project;
+- sell, resell, sublicense, rent, lease, or use this project for any commercial
+  or non-commercial purpose outside personal review of the published code.
+
+Viewing the repository on GitHub and installing the official unmodified APK
+published by the author in Releases for personal use is permitted.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
@@ -19,3 +22,22 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Усі права захищено (All Rights Reserved)
+
+Copyright (c) 2026 Nep0rt
+
+Цей вихідний код та пов'язані з ним бінарні файли (включно з APK-релізами) є
+виключною інтелектуальною власністю автора (Nep0rt). Код опубліковано відкрито
+на GitHub виключно для прозорості та можливості незалежної перевірки безпеки.
+
+Без явного попереднього письмового дозволу автора ЗАБОРОНЕНО:
+- копіювати, відтворювати, розповсюджувати або повторно публікувати код чи APK;
+- змінювати, адаптувати або створювати похідні проєкти на основі цього коду;
+- продавати, перепродавати, субліцензувати або використовувати цей проєкт у
+  комерційних чи будь-яких інших цілях.
+
+Дозволяється лише перегляд репозиторію на GitHub для ознайомлення / аудиту
+безпеки та особисте користування офіційним незміненим APK із розділу Releases.
