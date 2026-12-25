@@ -48,12 +48,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ua.zt.zturozklad.data.remote.CabinetAuthClient
+import ua.zt.zturozklad.domain.model.LessonType
+import ua.zt.zturozklad.domain.model.ScheduleSnapshot
 import ua.zt.zturozklad.domain.model.SessionDiscipline
 import ua.zt.zturozklad.domain.model.SessionSnapshot
+import ua.zt.zturozklad.domain.model.SubgroupFilter
 import ua.zt.zturozklad.ui.components.AppIcons
 import ua.zt.zturozklad.ui.components.OfflineCacheBanner
 import ua.zt.zturozklad.ui.theme.RozkladTheme
@@ -63,6 +65,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val SESSION_TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val MULTI_SPACE_REGEX = Regex("""\s+""")
+private val YEAR_REGEX = Regex("""(20\d{2})""")
+private val SEM_REGEX = Regex("""(\d+)\s*семестр""", RegexOption.IGNORE_CASE)
 
 private data class PendingAgreementAction(
     val disciplineName: String,
@@ -77,6 +82,8 @@ private data class PendingAgreementAction(
 @Composable
 fun SessionScreen(
     snapshot: SessionSnapshot?,
+    scheduleSnapshot: ScheduleSnapshot?,
+    subgroupFilter: SubgroupFilter,
     isLoading: Boolean,
     isOffline: Boolean,
     onRefresh: () -> Unit,
@@ -88,6 +95,9 @@ fun SessionScreen(
     val context = LocalContext.current
     val semesters = snapshot?.semesters.orEmpty()
     val latestSemIndex = remember(semesters) { findLatestSemesterIndex(semesters.map { it.label }) }
+    val scheduleTeachersBySubject = remember(scheduleSnapshot, subgroupFilter) {
+        buildScheduleTeacherPriorityMap(scheduleSnapshot, subgroupFilter)
+    }
     var selectedSemIndex by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(latestSemIndex, semesters.size) {
         if (semesters.isNotEmpty() && selectedSemIndex !in semesters.indices) {
@@ -254,8 +264,20 @@ fun SessionScreen(
                         items = currentSemester.disciplines,
                         key = { "${it.examSheetId}_${it.name}" }
                     ) { item ->
+                        val orderedTeachers = remember(item.teachers, item.name, scheduleTeachersBySubject) {
+                            orderTeachersForStudent(
+                                teachers = item.teachers,
+                                disciplineName = item.name,
+                                scheduleTeachersBySubject = scheduleTeachersBySubject
+                            )
+                        }
+                        val targetAccusative = remember(item.admissionTarget, item.controlForm) {
+                            formatAdmissionTargetAccusative(item.admissionTarget, item.controlForm)
+                        }
                         SessionDisciplineCard(
                             item = item,
+                            orderedTeachers = orderedTeachers,
+                            targetAccusative = targetAccusative,
                             onAgreeClick = {
                                 val pid = item.pointId ?: return@SessionDisciplineCard
                                 pendingAction = PendingAgreementAction(
@@ -274,8 +296,8 @@ fun SessionScreen(
                                     pointId = pid,
                                     choiceType = 2,
                                     removeAgreementId = null,
-                                    confirmTitle = "Йду на ${item.admissionTarget}",
-                                    confirmMessage = "Зафіксувати, що ви йдете на ${item.admissionTarget} з «${item.name}»?"
+                                    confirmTitle = "Йду на $targetAccusative",
+                                    confirmMessage = "Зафіксувати, що ви йдете на $targetAccusative з «${item.name}»?"
                                 )
                             },
                             onCancelChoiceClick = {
@@ -368,12 +390,15 @@ private fun StatTile(
 @Composable
 private fun SessionDisciplineCard(
     item: SessionDiscipline,
+    orderedTeachers: List<String>,
+    targetAccusative: String,
     onAgreeClick: () -> Unit,
     onGoToExamClick: () -> Unit,
     onCancelChoiceClick: () -> Unit,
     onOpenTestingClick: () -> Unit
 ) {
     val colors = RozkladTheme.colors
+    var showAllTeachers by remember(item.examSheetId, item.name) { mutableStateOf(false) }
     val scoreColor = when {
         item.pointsFinal == null -> colors.textMuted
         item.isFail || item.pointsFinal < item.minPoints -> colors.negative
@@ -447,14 +472,42 @@ private fun SessionDisciplineCard(
                         fontWeight = FontWeight.Medium
                     )
 
-                    if (item.teachers.isNotEmpty()) {
-                        Text(
-                            text = item.teachers.joinToString(", "),
-                            color = colors.textSecondary,
-                            fontSize = 13.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    if (orderedTeachers.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            if (showAllTeachers) {
+                                orderedTeachers.forEach { teacherName ->
+                                    Text(
+                                        text = teacherName,
+                                        color = colors.textSecondary,
+                                        fontSize = 13.sp,
+                                        lineHeight = 18.sp
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = orderedTeachers.first(),
+                                    color = colors.textSecondary,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp
+                                )
+                            }
+                            if (orderedTeachers.size > 1) {
+                                Text(
+                                    text = if (showAllTeachers) {
+                                        "Згорнути"
+                                    } else {
+                                        "Показати всіх (${orderedTeachers.size})"
+                                    },
+                                    color = colors.accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .clickable { showAllTeachers = !showAllTeachers }
+                                        .padding(vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -545,7 +598,7 @@ private fun SessionDisciplineCard(
                     val statusText = if (item.agreement.choiceType == 1) {
                         "Оцінку погоджено"
                     } else {
-                        "Обрано: йду на ${item.admissionTarget}"
+                        "Обрано: йду на $targetAccusative"
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -611,7 +664,7 @@ private fun SessionDisciplineCard(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Йду на ${item.admissionTarget}",
+                                text = "Йду на $targetAccusative",
                                 color = colors.textPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
@@ -663,12 +716,121 @@ private fun formatScore(value: Double?): String {
  */
 internal fun findLatestSemesterIndex(labels: List<String>): Int {
     if (labels.isEmpty()) return 0
-    val yearRegex = Regex("""(20\d{2})""")
-    val semRegex = Regex("""(\d+)\s*семестр""", RegexOption.IGNORE_CASE)
     return labels.indices.maxByOrNull { idx ->
         val label = labels[idx]
-        val year = yearRegex.find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-        val sem = semRegex.find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val year = YEAR_REGEX.find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val sem = SEM_REGEX.find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         year * 10 + sem
     } ?: 0
+}
+
+/**
+ * Перетворює форму контролю з родового відмінка («до заліку», «до екзамену»)
+ * у правильний знахідний відмінок для кнопки «Йду на ...».
+ */
+internal fun formatAdmissionTargetAccusative(
+    rawTarget: String,
+    controlForm: String = ""
+): String {
+    val clean = rawTarget.trim().lowercase()
+    return when {
+        clean == "диференційованого заліку" -> "диференційований залік"
+        clean == "диф. заліку" -> "диф. залік"
+        clean == "заліку" -> "залік"
+        clean == "екзамену" -> "екзамен"
+        clean == "іспиту" -> "іспит"
+        clean == "курсової роботи" -> "курсову роботу"
+        clean == "курсового проєкту" -> "курсовий проєкт"
+        clean == "курсового проекту" -> "курсовий проєкт"
+        clean == "практики" -> "практику"
+        clean == "атестації" -> "атестацію"
+        clean == "перездачі" -> "перездачу"
+        clean.isNotBlank() -> rawTarget.trim()
+        controlForm.contains("екзамен", ignoreCase = true) -> "екзамен"
+        controlForm.contains("диф", ignoreCase = true) -> "диф. залік"
+        else -> "залік"
+    }
+}
+
+private fun normalizeKey(raw: String): String =
+    raw.trim()
+        .lowercase()
+        .replace('’', '\'')
+        .replace('`', '\'')
+        .replace(MULTI_SPACE_REGEX, " ")
+
+/**
+ * Будує мапу «нормалізована назва предмета -> упорядкований список викладачів із розкладу студента»
+ * з урахуванням обраної підгрупи (лектори мають вищий пріоритет за практиків/лаборантів).
+ */
+internal fun buildScheduleTeacherPriorityMap(
+    scheduleSnapshot: ScheduleSnapshot?,
+    subgroupFilter: SubgroupFilter
+): Map<String, List<String>> {
+    if (scheduleSnapshot == null) return emptyMap()
+    val scores = mutableMapOf<String, MutableMap<String, Int>>()
+
+    scheduleSnapshot.weeks.forEach { week ->
+        week.days.forEach { day ->
+            day.lessons.forEach { lesson ->
+                val subjKey = normalizeKey(lesson.title)
+                val teacherKey = normalizeKey(lesson.teacher)
+                if (subjKey.isBlank() || teacherKey.isBlank()) return@forEach
+
+                val matchesSubgroup = lesson.matchesSubgroup(subgroupFilter)
+                val weight = when {
+                    matchesSubgroup && lesson.type == LessonType.LECTURE -> 4
+                    matchesSubgroup -> 3
+                    lesson.type == LessonType.LECTURE -> 2
+                    else -> 1
+                }
+                val perSubject = scores.getOrPut(subjKey) { mutableMapOf() }
+                val prev = perSubject[teacherKey] ?: 0
+                if (weight > prev) {
+                    perSubject[teacherKey] = weight
+                }
+            }
+        }
+    }
+
+    return scores.mapValues { (_, teacherWeights) ->
+        teacherWeights.entries
+            .sortedByDescending { it.value }
+            .map { it.key }
+    }
+}
+
+/**
+ * Піднімає викладача, який веде цю дисципліну в розкладі студента, на перше місце,
+ * зберігаючи повний список усіх викладачів під кнопкою «Показати всіх».
+ */
+internal fun orderTeachersForStudent(
+    teachers: List<String>,
+    disciplineName: String,
+    scheduleTeachersBySubject: Map<String, List<String>>
+): List<String> {
+    if (teachers.size <= 1) return teachers
+    val preferred = scheduleTeachersBySubject[normalizeKey(disciplineName)].orEmpty()
+    if (preferred.isEmpty()) return teachers
+
+    return teachers.sortedBy { candidate ->
+        val normCandidate = normalizeKey(candidate)
+        val exactIdx = preferred.indexOf(normCandidate)
+        if (exactIdx >= 0) {
+            exactIdx * 2
+        } else {
+            val candParts = normCandidate.split(" ")
+            val candSurname = candParts.getOrNull(0).orEmpty()
+            val candFirstInitial = candParts.getOrNull(1)?.firstOrNull()
+            val surnameIdx = preferred.indexOfFirst { pref ->
+                val prefParts = pref.split(" ")
+                val prefSurname = prefParts.getOrNull(0).orEmpty()
+                val prefFirstInitial = prefParts.getOrNull(1)?.firstOrNull()
+                candSurname.length >= 3 &&
+                    prefSurname == candSurname &&
+                    (candFirstInitial == null || prefFirstInitial == null || candFirstInitial == prefFirstInitial)
+            }
+            if (surnameIdx >= 0) surnameIdx * 2 + 1 else Int.MAX_VALUE
+        }
+    }
 }

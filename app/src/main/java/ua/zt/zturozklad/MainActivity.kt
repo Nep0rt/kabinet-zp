@@ -299,6 +299,8 @@ class MainActivity : ComponentActivity() {
                                     )
                                     1 -> SessionScreen(
                                         snapshot = sessionSnapshot,
+                                        scheduleSnapshot = snapshot,
+                                        subgroupFilter = settings.subgroupFilter,
                                         isLoading = uiState.isSessionLoading,
                                         isOffline = uiState.isOfflineError,
                                         onRefresh = { viewModel.refreshSession(silent = false) },

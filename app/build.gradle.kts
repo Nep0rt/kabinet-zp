@@ -23,8 +23,8 @@ android {
         applicationId = "ua.zt.zturozklad"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "2.5.2"
+        versionCode = 10
+        versionName = "2.5.3"
         resourceConfigurations += listOf("uk", "en")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

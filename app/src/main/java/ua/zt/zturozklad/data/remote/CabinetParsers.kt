@@ -67,14 +67,6 @@ object CabinetParsers {
         val comp = obj["educationalComponent"]?.asObj()
         val name = comp?.str("name")?.takeIf { it.isNotBlank() } ?: return null
 
-        val teachers = obj["teachers"]?.asArr().orEmpty()
-            .mapNotNull { it.asObj()?.str("full_name")?.takeIf { s -> s.isNotBlank() } }
-
-        val formControl = obj["formControl"]?.asObj()
-        val controlForm = formControl?.str("name").orEmpty().ifBlank { formControl?.str("short_name").orEmpty() }
-        val controlAbbr = formControl?.str("short_name").orEmpty().ifBlank { formControl?.str("abbr").orEmpty() }
-        val isToAgreement = (formControl?.int("is_to_agreement") ?: 0) == 1
-
         val examSheet = obj["examSheet"]?.asObj()
         val examSheetId = examSheet?.long("id") ?: 0L
         val controlDate = examSheet?.str("control_date").orEmpty()
@@ -83,6 +75,39 @@ object CabinetParsers {
         val point = obj["point"]?.asObj()
         val pointId = point?.long("id")
         val pointsFinal = point?.dbl("points_final")
+
+        val preferredTeacherId = point?.long("teacher_id")
+            ?: point?.long("examiner_id")
+            ?: examSheet?.long("teacher_id")
+            ?: examSheet?.long("main_teacher_id")
+
+        val rawTeacherObjs = obj["teachers"]?.asArr().orEmpty().mapNotNull { it.asObj() }
+        val teachers = rawTeacherObjs
+            .sortedByDescending { t ->
+                val tId = t.long("id") ?: t.long("teacher_id")
+                val isMarkedMain = t.bool("is_main") == true ||
+                    t.int("is_main") == 1 ||
+                    t.bool("main") == true ||
+                    t.int("main") == 1 ||
+                    t.bool("is_primary") == true ||
+                    t.int("is_primary") == 1 ||
+                    t.bool("is_signer") == true ||
+                    t.int("is_signer") == 1 ||
+                    t.bool("is_head") == true ||
+                    t.int("is_head") == 1
+                when {
+                    preferredTeacherId != null && tId == preferredTeacherId -> 2
+                    isMarkedMain -> 1
+                    else -> 0
+                }
+            }
+            .mapNotNull { it.str("full_name").trim().takeIf { s -> s.isNotBlank() } }
+            .distinct()
+
+        val formControl = obj["formControl"]?.asObj()
+        val controlForm = formControl?.str("name").orEmpty().ifBlank { formControl?.str("short_name").orEmpty() }
+        val controlAbbr = formControl?.str("short_name").orEmpty().ifBlank { formControl?.str("abbr").orEmpty() }
+        val isToAgreement = (formControl?.int("is_to_agreement") ?: 0) == 1
 
         val settingsSheet = obj["settingsExamSheet"]?.asObj()
         val maxPoints = settingsSheet?.dbl("max_point") ?: 100.0

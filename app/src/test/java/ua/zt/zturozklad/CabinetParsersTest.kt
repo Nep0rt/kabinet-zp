@@ -7,6 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import ua.zt.zturozklad.data.remote.CabinetParsers
 import ua.zt.zturozklad.domain.diff.SessionDiffEngine
+import ua.zt.zturozklad.domain.model.LessonItem
+import ua.zt.zturozklad.domain.model.LessonType
+import ua.zt.zturozklad.domain.model.ScheduleDay
+import ua.zt.zturozklad.domain.model.ScheduleSnapshot
+import ua.zt.zturozklad.domain.model.ScheduleWeek
+import ua.zt.zturozklad.domain.model.StudentProfile
+import ua.zt.zturozklad.domain.model.SubgroupFilter
+import ua.zt.zturozklad.ui.session.buildScheduleTeacherPriorityMap
+import ua.zt.zturozklad.ui.session.formatAdmissionTargetAccusative
+import ua.zt.zturozklad.ui.session.orderTeachersForStudent
 
 class CabinetParsersTest {
 
@@ -171,5 +181,101 @@ class CabinetParsersTest {
         val sessSched = CabinetParsers.parseSessionScheduleHtml(sessSchedHtml)
         assertFalse(sessSched.emptyMessage.isNullOrBlank())
         assertEquals(0, sessSched.eventsCount)
+    }
+
+    @Test
+    fun prioritizesStudentScheduleTeacherAndFixesAccusativeAdmissionTarget() {
+        val schedule = ScheduleSnapshot(
+            profile = StudentProfile(fullName = "Студент", groupName = "КН-26-1"),
+            weeks = listOf(
+                ScheduleWeek(
+                    paneId = "w1",
+                    weekName = "1 тиждень",
+                    weekLabel = "1 тиждень",
+                    sequenceLabel = "1",
+                    isActiveFromServer = true,
+                    days = listOf(
+                        ScheduleDay(
+                            dayName = "П'ятниця",
+                            shortDayName = "Пт",
+                            dateLabel = "25.12",
+                            isoDate = "2026-12-25",
+                            lessons = listOf(
+                                LessonItem(
+                                    id = "l1",
+                                    startTime = "15:00",
+                                    endTime = "16:20",
+                                    title = "Іноземна мова",
+                                    type = LessonType.PRACTICE,
+                                    rawType = "Практ.",
+                                    subgroup = null,
+                                    groups = "КН-26-1",
+                                    teacher = "Шадура Валентина Анатоліївна",
+                                    location = "Дистанційно 23",
+                                    isRemote = true
+                                ),
+                                LessonItem(
+                                    id = "l2",
+                                    startTime = "13:30",
+                                    endTime = "14:50",
+                                    title = "Технології та інструменти електронної документації",
+                                    type = LessonType.LECTURE,
+                                    rawType = "Лекц.",
+                                    subgroup = null,
+                                    groups = "КН-26-1",
+                                    teacher = "Желізко Віктор Вікторович",
+                                    location = "Дистанційно 6",
+                                    isRemote = true
+                                ),
+                                LessonItem(
+                                    id = "l3",
+                                    startTime = "15:00",
+                                    endTime = "16:20",
+                                    title = "Технології та інструменти електронної документації",
+                                    type = LessonType.LAB,
+                                    rawType = "Лаб.",
+                                    subgroup = 2,
+                                    groups = "КН-26-1 [2]",
+                                    teacher = "Оринчак Андрій Іванович",
+                                    location = "Дистанційно 46",
+                                    isRemote = true
+                                )
+                            )
+                        )
+                    )
+                )
+            ),
+            syncedAtMillis = 1000L
+        )
+
+        val priorityMap = buildScheduleTeacherPriorityMap(schedule, SubgroupFilter.FIRST)
+        val orderedEnglish = orderTeachersForStudent(
+            teachers = listOf(
+                "Динович Анна Вікторівна",
+                "Суховецька Світлана Володимирівна",
+                "Шадура Валентина Анатоліївна"
+            ),
+            disciplineName = "ІНОЗЕМНА МОВА",
+            scheduleTeachersBySubject = priorityMap
+        )
+        assertEquals("Шадура Валентина Анатоліївна", orderedEnglish.first())
+        assertEquals(3, orderedEnglish.size)
+
+        val orderedTied = orderTeachersForStudent(
+            teachers = listOf(
+                "Оринчак Андрій Іванович",
+                "Желізко Віктор Вікторович"
+            ),
+            disciplineName = "Технології та інструменти електронної документації",
+            scheduleTeachersBySubject = priorityMap
+        )
+        assertEquals("Желізко Віктор Вікторович", orderedTied.first())
+
+        // Перевірка відмінювання кнопки «Йду на ...»
+        assertEquals("залік", formatAdmissionTargetAccusative("заліку"))
+        assertEquals("екзамен", formatAdmissionTargetAccusative("екзамену"))
+        assertEquals("диференційований залік", formatAdmissionTargetAccusative("диференційованого заліку"))
+        assertEquals("курсову роботу", formatAdmissionTargetAccusative("курсової роботи"))
+        assertEquals("залік", formatAdmissionTargetAccusative("залік"))
     }
 }
